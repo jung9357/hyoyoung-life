@@ -9,7 +9,7 @@
 <link href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" rel="stylesheet">
 <style>
 /* 해 지는 시간, 따뜻한 서재의 색: 아마 벽지 → 밤색 가구 → 자두·테라코타·머스크블루·꿀호박·올리브. 아래 메뉴로 옮겨 다니고, 화면마다 제 색을 쓴다. 밝은 테마 하나로 고정 */
-:root{color-scheme:light;--bg:#f7f2ea;--surface:#fffdf8;--soft:#f1e8db;--ink:#42352c;--muted:#76665a;--line:#e9ddcd;
+:root{color-scheme:light;--bg:#fde3ea;--surface:#fffdf8;--soft:#f1e8db;--ink:#42352c;--muted:#6a5a4f;--line:#e9ddcd;
 --sky:#8f5064;--sky-t:#f4e7eb;--coral:#b34f33;--coral-t:#fae7df;--lake:#4a7085;--lake-t:#e5edf2;--peach:#a96f1e;--peach-t:#f8ecd6;--pine:#5c6e46;--pine-t:#eaeee0;
 --star:#c98a2d;--bad:#b4432e;--ac:var(--sky);--ac-t:var(--sky-t);
 --display:"Song Myung","Nanum Myeongjo","Noto Serif KR",serif;--body:"Pretendard Variable",Pretendard,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}
@@ -29,11 +29,11 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 
 <style>
 .app{position:relative;height:100%;max-width:430px;margin:0 auto;display:flex;flex-direction:column;background-color:var(--bg);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3CfeComponentTransfer%3E%3CfeFuncA type='linear' slope='0.09'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23p)'/%3E%3C/svg%3E")}
-.app[data-v="money"]{--bg:#f8f2f0}
-.app[data-v="food"]{--bg:#f9f1ea;--ac:var(--coral);--ac-t:var(--coral-t)}
-.app[data-v="car"]{--bg:#eef2f4;--ac:var(--lake);--ac-t:var(--lake-t)}
-.app[data-v="kid"]{--bg:#f9f4e7;--ac:var(--peach);--ac-t:var(--peach-t)}
-.app[data-v="memo"]{--bg:#f2f3ea;--ac:var(--pine);--ac-t:var(--pine-t)}
+.app[data-v="money"]{--bg:#fde3ea;--soft:#f8d2dc;--line:#f0c6d1}
+.app[data-v="food"]{--bg:#ffe6d5;--soft:#fcd4bd;--line:#f4cab2;--ac:var(--coral);--ac-t:var(--coral-t)}
+.app[data-v="car"]{--bg:#dcedfc;--soft:#c8e0f6;--line:#bdd6ee;--ac:var(--lake);--ac-t:var(--lake-t)}
+.app[data-v="kid"]{--bg:#fff0c4;--soft:#fbe19c;--line:#f1d78f;--ac:var(--peach);--ac-t:var(--peach-t)}
+.app[data-v="memo"]{--bg:#e2f4d6;--soft:#cdeabc;--line:#c2dfb1;--ac:var(--pine);--ac-t:var(--pine-t)}
 .top{color:#fff;background:linear-gradient(165deg,#693e51 0%,#965a6c 40%,#c28c8e 75%,#e6c0ae 100%);padding:16px 16px 18px;border-radius:0 0 26px 26px}
 .app[data-v="food"] .top{background:linear-gradient(165deg,#76402a 0%,#ab6140 40%,#d49a6e 75%,#efcf9f 100%)}
 .app[data-v="car"] .top{background:linear-gradient(165deg,#2e4c5e 0%,#497086 40%,#7ea2b4 75%,#c3d9e1 100%)}
@@ -322,10 +322,10 @@ textarea{min-height:110px;resize:vertical;line-height:1.5}
 <style>
 .wrap{position:fixed;inset:0;background:rgba(45,30,18,.45);display:flex;align-items:flex-end;justify-content:center;z-index:10}
 .sheet{width:100%;max-width:430px;max-height:94%;overflow-y:auto;background:var(--surface);border-radius:24px 24px 0 0;padding:20px 16px calc(18px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:14px}
-body:has(.app[data-v="food"]) .wrap{--ac:var(--coral);--ac-t:var(--coral-t)}
-body:has(.app[data-v="car"]) .wrap{--ac:var(--lake);--ac-t:var(--lake-t)}
-body:has(.app[data-v="kid"]) .wrap{--ac:var(--peach);--ac-t:var(--peach-t)}
-body:has(.app[data-v="memo"]) .wrap{--ac:var(--pine);--ac-t:var(--pine-t)}
+body:has(.app[data-v="food"]) .wrap{--ac:var(--coral);--ac-t:var(--coral-t);--bg:#ffe6d5;--soft:#fcd4bd;--line:#f4cab2}
+body:has(.app[data-v="car"]) .wrap{--ac:var(--lake);--ac-t:var(--lake-t);--bg:#dcedfc;--soft:#c8e0f6;--line:#bdd6ee}
+body:has(.app[data-v="kid"]) .wrap{--ac:var(--peach);--ac-t:var(--peach-t);--bg:#fff0c4;--soft:#fbe19c;--line:#f1d78f}
+body:has(.app[data-v="memo"]) .wrap{--ac:var(--pine);--ac-t:var(--pine-t);--bg:#e2f4d6;--soft:#cdeabc;--line:#c2dfb1}
 .sheet h2{margin:0;font:400 22px/1.25 var(--display);letter-spacing:.3px}
 .sheet .seg button[aria-pressed="true"]{color:var(--ac)}
 .field{display:flex;flex-direction:column;gap:6px}
@@ -546,9 +546,9 @@ function renderStat(){
   if(document.activeElement!==$("st-from"))$("st-from").value=st.from;if(document.activeElement!==$("st-to"))$("st-to").value=st.to;
   var ms=rangeMonths(),docs=ms.map(function(m){return byId("months",m)||{}}),tot={},cnt={};
   MF.forEach(function(f){tot[f[0]]=0;cnt[f[0]]=0;docs.forEach(function(d){var v=d[f[0]]||0;tot[f[0]]+=v;if(v)cnt[f[0]]++})});
-  var period=ymLabel(ms[0])+" ~ "+ymLabel(ms[ms.length-1])+" · "+ms.length+"개월";
+  var ys=function(m){return m.slice(2,4)+"."+m.slice(5,7)},period=ys(ms[0])+" ~ "+ys(ms[ms.length-1])+" · "+ms.length+"개월";
   var sm=$("st-sum");sm.textContent="";sm.append(el("h2",null,el("span",{text:"한눈에 보기"}),el("span",{class:"num",text:period})));
-  [["남편 수입 (월급·보너스·연말정산)",tot.husband+tot.bonusH+tot.yearendH],["내 수입 (월급·보너스·연말정산)",tot.wife+tot.bonusW+tot.yearendW],["수입 합계",tot.husband+tot.bonusH+tot.yearendH+tot.wife+tot.bonusW+tot.yearendW],["관리비·가스·수도",tot.mgmt+tot.gas+tot.water],["자동차세·자동차 보험",tot.cartax+tot.carins]].forEach(function(r){
+  [["남편 수입",tot.husband+tot.bonusH+tot.yearendH],["내 수입",tot.wife+tot.bonusW+tot.yearendW],["수입 합계",tot.husband+tot.bonusH+tot.yearendH+tot.wife+tot.bonusW+tot.yearendW],["관리비·가스·수도",tot.mgmt+tot.gas+tot.water],["자동차세·자동차 보험",tot.cartax+tot.carins]].forEach(function(r){
     sm.append(el("div",{class:"todo"},el("span",null,el("b",{text:r[0]})),el("b",{class:"num",text:(r[1]<0?"−":"")+won(Math.abs(r[1]))})))});
   sm.append(el("p",{class:"capt",style:"padding:0 16px 12px;margin:0",text:"전기요금은 관리비에 들어 있어 합계에 따로 더하지 않았습니다."}));
   var it=$("st-items");it.textContent="";it.append(el("h2",null,el("span",{text:"항목별 합계"}),el("span",{text:"눌러서 월별로 보기"})));
