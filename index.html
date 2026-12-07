@@ -136,15 +136,22 @@ main{flex:1;min-height:0;overflow-y:auto;padding:16px 16px 92px;display:flex;fle
     <div class="view" id="mt-input">
       <div class="bar"><button class="arrow" id="ym-prev" aria-label="이전 달">‹</button><button class="label num" id="ym-label" title="이번 달로 이동">0000년 0월</button><button class="arrow" id="ym-next" aria-label="다음 달">›</button></div>
       <form class="card pad mform" id="mi-form">
-        <h2>수입</h2>
+        <h2>남편 수입</h2>
         <div class="two">
-          <div class="field"><label for="mi-husband">남편 월급</label><input type="text" inputmode="numeric" class="amt num n" id="mi-husband" placeholder="0"><div class="hint num" id="mi-husband-h"></div></div>
-          <div class="field"><label for="mi-wife">내 월급</label><input type="text" inputmode="numeric" class="amt num n" id="mi-wife" placeholder="0"><div class="hint num" id="mi-wife-h"></div></div>
+          <div class="field"><label for="mi-husband">월급</label><input type="text" inputmode="numeric" class="amt num n" id="mi-husband" placeholder="0"><div class="hint num" id="mi-husband-h"></div></div>
+          <div class="field"><label for="mi-bonusH">보너스</label><input type="text" inputmode="numeric" class="amt num n" id="mi-bonusH" placeholder="0"><div class="hint num" id="mi-bonusH-h"></div></div>
         </div>
-        <div class="field"><label for="mi-bonus">보너스</label><input type="text" inputmode="numeric" class="amt num n" id="mi-bonus" placeholder="0"><div class="hint num" id="mi-bonus-h"></div></div>
-        <div class="field"><span class="lab" id="ye-ylab">연말정산 (받거나 낸 달에만)</span>
-          <div class="seg" id="ye-sign" role="group" aria-labelledby="ye-ylab"><button type="button" data-s="1" aria-pressed="true">환급</button><button type="button" data-s="-1" aria-pressed="false">추가 납부</button></div>
-          <input type="text" inputmode="numeric" class="amt num n" id="mi-yearend" placeholder="0" aria-labelledby="ye-ylab"></div>
+        <div class="field"><span class="lab" id="ye-ylabH">남편 연말정산 (받거나 낸 달에만)</span>
+          <div class="seg" id="ye-signH" role="group" aria-labelledby="ye-ylabH"><button type="button" data-s="1" aria-pressed="true">환급</button><button type="button" data-s="-1" aria-pressed="false">추가 납부</button></div>
+          <input type="text" inputmode="numeric" class="amt num n" id="mi-yearendH" placeholder="0" aria-labelledby="ye-ylabH"></div>
+        <h2>내 수입</h2>
+        <div class="two">
+          <div class="field"><label for="mi-wife">월급</label><input type="text" inputmode="numeric" class="amt num n" id="mi-wife" placeholder="0"><div class="hint num" id="mi-wife-h"></div></div>
+          <div class="field"><label for="mi-bonusW">보너스</label><input type="text" inputmode="numeric" class="amt num n" id="mi-bonusW" placeholder="0"><div class="hint num" id="mi-bonusW-h"></div></div>
+        </div>
+        <div class="field"><span class="lab" id="ye-ylabW">내 연말정산 (받거나 낸 달에만)</span>
+          <div class="seg" id="ye-signW" role="group" aria-labelledby="ye-ylabW"><button type="button" data-s="1" aria-pressed="true">환급</button><button type="button" data-s="-1" aria-pressed="false">추가 납부</button></div>
+          <input type="text" inputmode="numeric" class="amt num n" id="mi-yearendW" placeholder="0" aria-labelledby="ye-ylabW"></div>
         <h2>관리비·공과금</h2>
         <div class="field"><label for="mi-mgmt">관리비</label><input type="text" inputmode="numeric" class="amt num n" id="mi-mgmt" placeholder="0"><div class="hint num" id="mi-mgmt-h"></div></div>
         <div class="field"><label for="mi-kwh">전기 사용량 (kWh)</label><input type="text" inputmode="numeric" class="amt num n" id="mi-kwh" placeholder="0"><div class="hint num" id="mi-kwh-h"></div></div>
@@ -473,7 +480,7 @@ function segSet(box,attr,val){Array.prototype.forEach.call($(box).children,funct
 
 /* ---------- 저장 ---------- */
 var NORM={
- months:function(o){return{id:String(o.id),husband:nn(o.husband),wife:nn(o.wife),bonus:nn(o.bonus),yearend:Math.round(Number(o.yearend)||0),mgmt:nn(o.mgmt),kwh:nn(o.kwh),elecHome:nn(o.elecHome),elecCommon:nn(o.elecCommon),gas:nn(o.gas),water:nn(o.water),cartax:nn(o.cartax),carins:nn(o.carins)}},
+ months:function(o){return{id:String(o.id),husband:nn(o.husband),wife:nn(o.wife),bonusH:nn(o.bonusH!=null?o.bonusH:o.bonus),bonusW:nn(o.bonusW),yearendH:Math.round(Number(o.yearendH!=null?o.yearendH:o.yearend)||0),yearendW:Math.round(Number(o.yearendW)||0),mgmt:nn(o.mgmt),kwh:nn(o.kwh),elecHome:nn(o.elecHome),elecCommon:nn(o.elecCommon),gas:nn(o.gas),water:nn(o.water),cartax:nn(o.cartax),carins:nn(o.carins)}},
  insurances:function(o){var ok=function(v){return /^\d{4}-\d{2}$/.test(v||"")?v:""};return{id:String(o.id),who:["husband","me","kid"].indexOf(o.who)>=0?o.who:"me",name:String(o.name||""),amount:nn(o.amount),start:ok(o.start),end:ok(o.end),note:String(o.note||""),ts:Number(o.ts)||0}},
  places:function(o){return{id:String(o.id),status:o.status==="wish"?"wish":"visited",name:String(o.name||"").slice(0,80),rating:Math.min(5,nn(o.rating)),cat:String(o.cat||""),region:String(o.region||"").slice(0,20),addr:String(o.addr||""),date:dateOk(o.date)?o.date:"",note:String(o.note||""),url:/^https:\/\//.test(o.url||"")?String(o.url):"",src:String(o.src||""),ts:Number(o.ts)||0}},
  cars:function(o){return{id:String(o.id),name:String(o.name||""),plate:String(o.plate||""),odo:nn(o.odo),ts:Number(o.ts)||0}},
@@ -504,20 +511,21 @@ WRAPS.forEach(function(w){$(w).addEventListener("click",function(ev){if(ev.targe
 document.addEventListener("keydown",function(ev){if(ev.key==="Escape")closeAll()});
 
 /* ---------- 수입·지출 ---------- */
-var ym=today().slice(0,7),mtab="input",dirty=false,yeSign=1,cmpSel=null;
+var ym=today().slice(0,7),mtab="input",dirty=false,yeSign={yearendH:1,yearendW:1},cmpSel=null;
 var st={from:today().slice(0,4)+"-01",to:today().slice(0,4)+"-12",key:"mgmt"};
-var MF=[["husband","남편 월급"],["wife","내 월급"],["bonus","보너스"],["yearend","연말정산"],["mgmt","관리비"],["kwh","전기 사용량"],["elecHome","우리 집 전기요금"],["elecCommon","공동 전기요금"],["gas","도시가스"],["water","수도요금"],["cartax","자동차세"],["carins","자동차 보험"]];
+var MF=[["husband","남편 월급"],["bonusH","남편 보너스"],["yearendH","남편 연말정산"],["wife","내 월급"],["bonusW","내 보너스"],["yearendW","내 연말정산"],["mgmt","관리비"],["kwh","전기 사용량"],["elecHome","우리 집 전기요금"],["elecCommon","공동 전기요금"],["gas","도시가스"],["water","수도요금"],["cartax","자동차세"],["carins","자동차 보험"]];
 function shiftYm(s,d){var y=+s.slice(0,4),m=+s.slice(5,7)-1+d;y+=Math.floor(m/12);m=((m%12)+12)%12;return y+"-"+pad(m+1)}
 function ymLabel(s){return s.slice(0,4)+"년 "+(+s.slice(5,7))+"월"}
 function unitOf(k){return k==="kwh"?"kWh":"원"}
-function fmtV(k,v){return k==="yearend"&&v<0?"−"+cm(-v)+"원":cm(v)+unitOf(k)}
+function isYe(k){return k.indexOf("yearend")===0}
+function fmtV(k,v){return isYe(k)&&v<0?"−"+cm(-v)+"원":cm(v)+unitOf(k)}
 function fillMonth(){var d=byId("months",ym)||{},p=byId("months",shiftYm(ym,-12))||{};
   MF.forEach(function(f){var k=f[0];
-    if(k==="yearend"){yeSign=(d.yearend||0)<0?-1:1;segSet("ye-sign","s",yeSign);setNum("mi-yearend",Math.abs(d.yearend||0))}else setNum("mi-"+k,d[k]);
-    var h=$("mi-"+k+"-h");if(h)h.textContent=p[k]?"작년 "+cm(p[k])+unitOf(k):""});
+    if(isYe(k)){yeSign[k]=(d[k]||0)<0?-1:1;segSet("ye-sign"+k.slice(-1),"s",yeSign[k]);setNum("mi-"+k,Math.abs(d[k]||0))}else setNum("mi-"+k,d[k]);
+    var h=$("mi-"+k+"-h");if(h)h.textContent=p[k]>0?"작년 "+cm(p[k])+unitOf(k):""});
   $("mi-save").textContent=ymLabel(ym)+" 기록 저장";dirty=false}
 function saveMonth(silent){var id=ym,item={id:id},any=false;
-  MF.forEach(function(f){var v=numVal("mi-"+f[0]);if(f[0]==="yearend")v*=yeSign;item[f[0]]=v;if(v)any=true});dirty=false;
+  MF.forEach(function(f){var v=numVal("mi-"+f[0]);if(isYe(f[0]))v*=yeSign[f[0]];item[f[0]]=v;if(v)any=true});dirty=false;
   if(!any)return byId("months",id)?del("months",id):Promise.resolve(true);
   return put("months",NORM.months(item)).then(function(ok){if(ok&&!silent)toast(ymLabel(id)+" 기록 저장");return ok})}
 function goMonth(d){if(dirty){var was=ym;saveMonth(true).then(function(ok){if(ok)toast(ymLabel(was)+" 바뀐 내용을 저장했습니다")})}
@@ -525,7 +533,7 @@ function goMonth(d){if(dirty){var was=ym;saveMonth(true).then(function(ok){if(ok
 $("ym-prev").onclick=function(){goMonth(-1)};$("ym-next").onclick=function(){goMonth(1)};$("ym-label").onclick=function(){goMonth(0)};
 $("mi-form").addEventListener("input",function(){dirty=true});
 $("mi-form").addEventListener("submit",function(ev){ev.preventDefault();saveMonth(false)});
-Array.prototype.forEach.call($("ye-sign").children,function(b){b.onclick=function(){yeSign=+b.dataset.s;segSet("ye-sign","s",yeSign);dirty=true}});
+["H","W"].forEach(function(x){Array.prototype.forEach.call($("ye-sign"+x).children,function(b){b.onclick=function(){yeSign["yearend"+x]=+b.dataset.s;segSet("ye-sign"+x,"s",+b.dataset.s);dirty=true}})});
 function renderMoney(){
   $("ym-label").textContent=ymLabel(ym);
   ["input","stat","ins"].forEach(function(t){$("mt-"+t).hidden=t!==mtab});segSet("m-tabs","t",mtab);
@@ -540,7 +548,7 @@ function renderStat(){
   MF.forEach(function(f){tot[f[0]]=0;cnt[f[0]]=0;docs.forEach(function(d){var v=d[f[0]]||0;tot[f[0]]+=v;if(v)cnt[f[0]]++})});
   var period=ymLabel(ms[0])+" ~ "+ymLabel(ms[ms.length-1])+" · "+ms.length+"개월";
   var sm=$("st-sum");sm.textContent="";sm.append(el("h2",null,el("span",{text:"한눈에 보기"}),el("span",{class:"num",text:period})));
-  [["수입 (월급·보너스·연말정산)",tot.husband+tot.wife+tot.bonus+tot.yearend],["관리비·가스·수도",tot.mgmt+tot.gas+tot.water],["자동차세·자동차 보험",tot.cartax+tot.carins]].forEach(function(r){
+  [["남편 수입 (월급·보너스·연말정산)",tot.husband+tot.bonusH+tot.yearendH],["내 수입 (월급·보너스·연말정산)",tot.wife+tot.bonusW+tot.yearendW],["수입 합계",tot.husband+tot.bonusH+tot.yearendH+tot.wife+tot.bonusW+tot.yearendW],["관리비·가스·수도",tot.mgmt+tot.gas+tot.water],["자동차세·자동차 보험",tot.cartax+tot.carins]].forEach(function(r){
     sm.append(el("div",{class:"todo"},el("span",null,el("b",{text:r[0]})),el("b",{class:"num",text:(r[1]<0?"−":"")+won(Math.abs(r[1]))})))});
   sm.append(el("p",{class:"capt",style:"padding:0 16px 12px;margin:0",text:"전기요금은 관리비에 들어 있어 합계에 따로 더하지 않았습니다."}));
   var it=$("st-items");it.textContent="";it.append(el("h2",null,el("span",{text:"항목별 합계"}),el("span",{text:"눌러서 월별로 보기"})));
