@@ -68,6 +68,7 @@ button,input{font:inherit;color:inherit}
 .tbtn{text-align:left;padding:10px 12px;min-height:66px}
 .tbtn b{font-family:var(--px);font-size:17px;display:block}.tbtn small{font-weight:400;font-size:14px}
 .tbtn.rec{background:var(--gold)}.tbtn.pass{background:#dff5ea}
+.fixbox{display:flex;flex-direction:column;gap:10px}.fixbox.due{background:#ffe1e5}
 </style>
 <div class="box hud">
   <div class="hud-top">
@@ -87,7 +88,13 @@ button,input{font:inherit;color:inherit}
   <div class="amt"><span class="coin" aria-hidden="true"></span><span id="coins">0</span> <small>/ <span id="goalTxt">500</span> 코인</small></div>
   <div class="gbar" aria-hidden="true"><i id="goalFill"></i></div>
   <p id="prizeTxt">문제를 맞히고 시험을 통과하면 코인이 쌓여. 목표를 채우면 엄마가 용돈을 줘!</p>
+  <p class="mute" id="capTxt"></p>
   <div class="two"><button class="btn pri" id="payBtn" type="button" disabled>용돈 받기</button><button class="btn" id="goSet" type="button">목소리 · 부모 설정</button></div>
+</div>
+<div class="box fixbox" id="fixBox">
+  <h2>오답 노트</h2>
+  <p id="fixTxt">틀린 문제가 없어. 틀리면 여기에 모였다가 다음 날 복습으로 나와.</p>
+  <button class="btn pri" id="goFix" type="button" disabled>오답 복습 시작</button>
 </div>
 <div class="box">
   <h2>오늘의 퀘스트</h2>
@@ -96,7 +103,7 @@ button,input{font:inherit;color:inherit}
 </div>
 <div class="box">
   <h2>레벨 시험</h2>
-  <p class="mute">10문제 중 8개 이상 맞히면 통과. 시험 레벨마다 10코인에서 100코인까지 받아. 같은 시험의 코인은 하루에 한 번!</p>
+  <p class="mute">10문제 중 8개 이상 맞히면 통과. 처음 통과할 때 시험 레벨마다 10코인에서 100코인까지 받아.</p>
   <div class="tests" id="tests"></div>
 </div>
 <div class="two">
@@ -197,7 +204,7 @@ button,input{font:inherit;color:inherit}
 <div class="bar-top"><button class="btn" id="setBack" type="button">홈으로</button><h2>설정</h2></div>
 <div class="box">
   <h2>목소리 고르기</h2>
-  <p class="mute" id="engine">마음에 드는 목소리를 눌러서 들어보고 골라봐.</p>
+  <p class="mute">단어와 문장을 읽어 줄 목소리를 눌러서 들어보고 골라봐.</p>
   <div class="two" id="voices" style="margin-top:12px"></div>
 </div>
 <div class="box">
@@ -209,6 +216,7 @@ button,input{font:inherit;color:inherit}
   </div>
   <form id="pform" hidden>
     <label class="field" for="goalIn">목표 코인 (50~5000)<input id="goalIn" type="number" min="50" max="5000" step="10"></label>
+    <label class="field" for="capIn">하루에 받을 수 있는 코인 한도 (10~300, 시험 첫 통과 보상은 따로)<input id="capIn" type="number" min="10" max="300" step="5"></label>
     <label class="field" for="prizeIn">목표를 채우면 줄 보상<input id="prizeIn" maxlength="30" placeholder="예: 용돈 5,000원" autocomplete="off"></label>
     <label class="field" for="pinIn">부모 확인 번호 (숫자 4자리)<input id="pinIn" type="password" inputmode="numeric" maxlength="4" autocomplete="off"></label>
     <p class="err" id="pMsg" role="status"></p>
@@ -276,11 +284,12 @@ const STAGES=[
  sents:[['I will never give up','나는 절대 포기하지 않을 거야','.'],['This challenge is difficult but fun','이 도전은 어렵지만 재미있어','.'],['I believe in my future','나는 내 미래를 믿어','.'],['Do you remember your promise','너 네 약속 기억해?','?']]}
 ];
 const ALL=STAGES.flatMap(s=>s.words);
+const WMAP={},SMAP={};for(const s of STAGES){for(const w of s.words)WMAP[w[0]]=w;for(const x of s.sents)SMAP[x[0]]=x}
 const QUESTS=[{k:'hits',goal:15,label:'정답 15번 맞히기',xp:40},{k:'clear',goal:1,label:'던전 1개 클리어',xp:60},{k:'chat',goal:3,label:'픽셀 코치와 3번 대화',xp:40}];
 const TIERS=[[1,'루키'],[5,'브론즈'],[10,'실버'],[15,'골드'],[20,'플래티넘'],[30,'다이아'],[40,'레전드']];
 
 /* ───── 상태 ───── */
-const fresh=()=>({name:'',lv:1,xp:0,total:0,streak:0,last:'',day:{d:'',hits:0,clear:0,chat:0,done:[],tests:[]},words:{},stars:{},coins:0,coinsAll:0,goal:500,prize:'용돈 5,000원',pin:'',payouts:[],tests:{},voice:'rounded'});
+const fresh=()=>({name:'',lv:1,xp:0,total:0,streak:0,last:'',day:{d:'',hits:0,clear:0,chat:0,done:[],tests:[],coins:0},words:{},stars:{},coins:0,coinsAll:0,goal:500,cap:50,prize:'용돈 5,000원',pin:'',payouts:[],tests:{},wrong:{},voice:'rounded',cv:'a'});
 let S=fresh(),run=null,cloud=null,saveT=0,writing=false,dirty=false;
 const $=id=>document.getElementById(id);
 const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
@@ -288,11 +297,13 @@ const need=lv=>60+lv*30;
 const tierOf=lv=>TIERS.filter(t=>lv>=t[0]).pop()[1];
 const dstr=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
-function adopt(o){if(!o||typeof o!=='object')return;const f=fresh();S=Object.assign(f,o);S.day=Object.assign(fresh().day,o.day||{});if(!Array.isArray(S.day.done))S.day.done=[];if(!Array.isArray(S.day.tests))S.day.tests=[];
-  S.words=Object.assign({},o.words);S.stars=Object.assign({},o.stars);S.tests=Object.assign({},o.tests);S.payouts=Array.isArray(o.payouts)?o.payouts.slice():[];S.coins=Math.max(0,+S.coins||0);S.goal=Math.min(5000,Math.max(50,+S.goal||500))}
-function rollDay(){const t=dstr(new Date());if(S.day.d!==t)S.day={d:t,hits:0,clear:0,chat:0,done:[],tests:[]}}
+function adopt(o){if(!o||typeof o!=='object')return;const f=fresh();S=Object.assign(f,o);S.day=Object.assign(fresh().day,o.day||{});if(!Array.isArray(S.day.done))S.day.done=[];if(!Array.isArray(S.day.tests))S.day.tests=[];S.day.coins=+S.day.coins||0;
+  S.words=Object.assign({},o.words);S.stars=Object.assign({},o.stars);S.tests=Object.assign({},o.tests);S.wrong=Object.assign({},o.wrong);S.payouts=Array.isArray(o.payouts)?o.payouts.slice():[];
+  S.coins=Math.max(0,+S.coins||0);S.goal=Math.min(5000,Math.max(50,+S.goal||500));S.cap=Math.min(300,Math.max(10,+S.cap||50))}
+function rollDay(){const t=dstr(new Date());if(S.day.d!==t)S.day={d:t,hits:0,clear:0,chat:0,done:[],tests:[],coins:0}}
 function markActive(){const now=new Date(),t=dstr(now);if(S.last===t)return;const y=new Date(now);y.setDate(y.getDate()-1);S.streak=S.last===dstr(y)?S.streak+1:1;S.last=t;
-  const bonus=Math.min(S.streak,7);S.coins+=bonus;S.coinsAll+=bonus;toast('출석 보너스 +'+bonus+'코인 · '+S.streak+'일 연속!')}
+  const got=addCoins(Math.min(S.streak,7));toast('출석 보너스 +'+got+'코인 · '+S.streak+'일 연속!')}
+function dueList(){const t=dstr(new Date());return Object.keys(S.wrong).filter(k=>S.wrong[k]<t&&(WMAP[k]||SMAP[k]))}
 
 /* ───── 저장: 브라우저에 바로, 계정 저장소에 모아서 ───── */
 function save(){try{localStorage.setItem('wd-save',JSON.stringify(S))}catch(e){}
@@ -311,9 +322,14 @@ async function linkCloud(){try{const use=window.claude&&window.claude.use;if(!us
 let actx=null;
 function beep(f,d,type){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();const o=actx.createOscillator(),g=actx.createGain();o.type=type||'square';o.frequency.value=f;g.gain.value=.06;o.connect(g);g.connect(actx.destination);o.start();g.gain.exponentialRampToValueAtTime(.0001,actx.currentTime+d);o.stop(actx.currentTime+d)}catch(e){}}
 let tts=null,speakable=false;
+const slug=t=>t.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+const player=new Audio();
+document.addEventListener('pointerdown',()=>{try{player.muted=true;player.src='audio/a/level.mp3';const p=player.play();if(p)p.then(()=>{if(player.muted){player.pause();player.muted=false}}).catch(()=>{player.muted=false})}catch(e){player.muted=false}},{once:true});
+function playClip(text){return new Promise((res,rej)=>{try{player.pause();player.muted=false;player.onerror=()=>rej(new Error('clip'));player.src='audio/'+(S.cv==='b'?'b':'a')+'/'+slug(text)+'.mp3';const p=player.play();if(p)p.then(res,rej);else res()}catch(e){rej(e)}})}
 function deviceVoice(){try{const vs=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang));return vs.find(v=>/natural|enhanced|premium|neural/i.test(v.name))||vs.find(v=>/samantha|ava|allison|jenny|aria|google us/i.test(v.name))||vs[0]||null}catch(e){return null}}
-async function speak(text,mixed){try{if(tts){const o={voice:S.voice,rate:.95};if(!mixed)o.language='en';await tts.speak(text,o);return}
-  if(window.speechSynthesis){const u=new SpeechSynthesisUtterance(text),v=deviceVoice();if(!mixed){u.lang='en-US';if(v)u.voice=v}u.rate=.9;u.pitch=1.1;speechSynthesis.cancel();speechSynthesis.speak(u)}}catch(e){if(e&&e.code==='not_granted'){tts=null;speakable=!!window.speechSynthesis}}}
+async function speak(text,mixed){if(!mixed){try{await playClip(text);return}catch(e){}}
+  try{if(tts){const o={voice:S.voice,rate:.95};if(!mixed)o.language='en';await tts.speak(text,o);return}
+  if(window.speechSynthesis){const u=new SpeechSynthesisUtterance(text),v=deviceVoice();if(!mixed){u.lang='en-US';if(v)u.voice=v}u.rate=.9;u.pitch=1.1;speechSynthesis.cancel();speechSynthesis.speak(u)}}catch(e){if(e&&e.code==='not_granted')tts=null}}
 
 /* ───── 경험치 ───── */
 function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),2000)}
@@ -322,7 +338,8 @@ function gain(n){const before=tierOf(S.lv);S.xp+=n;S.total+=n;if(run)run.earned+
   if(up){$('lvupN').textContent=S.lv;const now=tierOf(S.lv);$('lvupS').textContent=now!==before?now+' 등급으로 승급!':'다음 레벨까지 '+need(S.lv)+' XP';$('lvup').classList.add('on');beep(523,.12);setTimeout(()=>beep(659,.12),120);setTimeout(()=>beep(784,.25),240)}
   renderHud()}
 function checkQuests(){for(const q of QUESTS){if(S.day[q.k]>=q.goal&&!S.day.done.includes(q.id||q.k)){S.day.done.push(q.id||q.k);gain(q.xp);toast('퀘스트 클리어! +'+q.xp+' XP')}}}
-function addCoins(n){S.coins+=n;S.coinsAll=(S.coinsAll||0)+n;if(run)run.coins=(run.coins||0)+n;renderHud()}
+function addCoins(n,free){if(!free){n=Math.max(0,Math.min(n,S.cap-(S.day.coins||0)));S.day.coins=(S.day.coins||0)+n}
+  S.coins+=n;S.coinsAll=(S.coinsAll||0)+n;if(run)run.coins=(run.coins||0)+n;renderHud();return n}
 $('lvup').addEventListener('click',()=>$('lvup').classList.remove('on'));
 
 /* ───── 홈 화면 ───── */
@@ -330,18 +347,21 @@ function renderHud(){$('pname').textContent=S.name||'새로운 플레이어';$('
   $('xpfill').style.width=Math.min(100,S.xp/need(S.lv)*100)+'%';$('xptxt').textContent=S.xp+' / '+need(S.lv);
   $('streak').textContent=S.streak;$('mastered').textContent=Object.values(S.words).filter(c=>c>=3).length;
   $('coins').textContent=S.coins;$('goalTxt').textContent=S.goal;$('goalFill').style.width=Math.min(100,S.coins/S.goal*100)+'%';$('payBtn').disabled=S.coins<S.goal;
-  $('prizeTxt').textContent=S.coins>=S.goal?'목표 달성! 엄마에게 보여주고 보상을 받자: '+S.prize:(S.goal-S.coins)+'코인만 더 모으면 엄마가 보상을 줘: '+S.prize}
+  $('prizeTxt').textContent=S.coins>=S.goal?'목표 달성! 엄마에게 보여주고 보상을 받자: '+S.prize:(S.goal-S.coins)+'코인만 더 모으면 엄마가 보상을 줘: '+S.prize;
+  const today=S.day.d===dstr(new Date())?(S.day.coins||0):0;$('capTxt').textContent='오늘 받은 코인 '+today+' / '+S.cap+(today>=S.cap?' · 오늘 한도를 다 채웠어. 내일 또 모으자!':'')}
 function renderHome(){rollDay();renderHud();$('namer').hidden=!!S.name;
+  const due=dueList(),later=Object.keys(S.wrong).length-due.length;$('fixBox').classList.toggle('due',due.length>0);$('goFix').disabled=!due.length;
+  $('fixTxt').textContent=due.length?'전에 틀린 문제 '+due.length+'개가 기다리고 있어. 복습을 끝내야 새 던전과 새 시험이 열려. 맞히면 문제마다 2코인!':later>0?'오늘 틀린 문제 '+later+'개는 내일 복습으로 나와. 그때 맞히면 문제마다 2코인!':'틀린 문제가 없어. 틀리면 여기에 모였다가 다음 날 복습으로 나와.';
   const q=$('quests');q.textContent='';
   for(const it of QUESTS){const v=Math.min(S.day[it.k],it.goal),done=S.day.done.includes(it.id||it.k);const r=el('div','quest'+(done?' done':''));
     r.append(el('span','',it.label+' ('+v+'/'+it.goal+')'),el('span','rw',done?'완료':'+'+it.xp+' XP'));const b=el('div','bar'),i=el('i');i.style.width=v/it.goal*100+'%';b.append(i);r.append(b);q.append(r)}
   const t=$('tests');t.textContent='';let rec=0;for(let n=1;n<=STAGES.length;n++)if(!S.tests[n]){rec=n;break}
-  for(let n=1;n<=STAGES.length;n++){const open=n===1||S.tests[n-1],b=el('button','btn tbtn'+(S.tests[n]?' pass':n===rec?' rec':''));b.type='button';b.disabled=!open;
-    b.append(el('b','','Lv.'+n+' 시험'),el('small','',!open?'앞 시험을 통과하면 열려':S.day.tests.includes(n)?'오늘 코인 받음 · 연습 가능':n*10+'코인'+(S.tests[n]?' · 통과':n===rec?' · 지금 도전!':'')));
+  for(let n=1;n<=STAGES.length;n++){const open=n===1||S.tests[n-1],hold=open&&!S.tests[n]&&due.length>0,b=el('button','btn tbtn'+(S.tests[n]?' pass':n===rec?' rec':''));b.type='button';b.disabled=!open||hold;
+    b.append(el('b','','Lv.'+n+' 시험'),el('small','',!open?'앞 시험을 통과하면 열려':hold?'오답 복습을 끝내면 열려':S.tests[n]?'통과 · 연습 가능':n*10+'코인'+(n===rec?' · 지금 도전!':'')));
     b.addEventListener('click',()=>startRun(STAGES[n-1],false,n));t.append(b)}
   const s=$('stages');s.textContent='';
-  STAGES.forEach((st,i)=>{const open=i===0||S.stars[STAGES[i-1].id];const b=el('button','btn stage');b.type='button';b.disabled=!open;
-    const mid=el('span','',st.name);mid.append(el('small','',open?'단어 '+st.words.length+'개 · 보스 '+st.boss:'앞 던전을 깨면 열려'));
+  STAGES.forEach((st,i)=>{const open=i===0||S.stars[STAGES[i-1].id],hold=open&&!S.stars[st.id]&&due.length>0;const b=el('button','btn stage');b.type='button';b.disabled=!open||hold;
+    const mid=el('span','',st.name);mid.append(el('small','',!open?'앞 던전을 깨면 열려':hold?'오답 복습을 끝내면 열려':'단어 '+st.words.length+'개 · 보스 '+st.boss));
     const stars=S.stars[st.id]||0;b.append(el('span','no',String(i+1)),mid,el('span','st',open?'★'.repeat(stars)+'☆'.repeat(3-stars):'잠김'));
     b.addEventListener('click',()=>startRun(st,false));s.append(b)})}
 function show(id){for(const v of document.querySelectorAll('.view'))v.classList.toggle('on',v.id===id);window.scrollTo(0,0);if(id==='home')renderHome()}
@@ -359,27 +379,28 @@ function sprite(seed,boss){let h=2166136261;for(const c of seed){h^=c.charCodeAt
   g.fillStyle='#fff';g.fillRect(2,3,1,1);g.fillRect(5,3,1,1);if(boss){g.fillStyle='#ff3b52';g.fillRect(2,3,1,1);g.fillRect(5,3,1,1)}}
 
 /* ───── 전투 ───── */
-function phasesOf(r){if(r.test)return[{t:'test',n:10,name:'시험관 골렘 Lv.'+r.test,boss:r.test>=7}];
+function phasesOf(r){if(r.fix)return[{t:'fix',n:r.queue.length,name:'오답 유령'}];if(r.test)return[{t:'test',n:10,name:'시험관 골렘 Lv.'+r.test,boss:r.test>=7}];
   return r.review?[{t:'choice',n:8,name:'훈련용 허수아비'}]:[{t:'choice',n:4,name:r.st.mons[0]},{t:'spell',n:3,name:r.st.mons[1]},{t:'sent',n:3,name:r.st.boss,boss:true}]}
 function weakWords(){const seen=ALL.filter(w=>S.words[w[0]]!==undefined);const base=seen.length>=6?seen:STAGES[0].words;return base.slice().sort((a,b)=>(S.words[a[0]]||0)-(S.words[b[0]]||0)).slice(0,12)}
-function startRun(st,review,test){rollDay();run=null;markActive();test=test||0;const i=STAGES.indexOf(st);
-  run={st,review,test,ph:0,hearts:3,combo:0,last:'',earned:0,coins:0,asked:0,score:0,lock:false,pool:review?weakWords():test&&i>0?st.words.concat(STAGES[i-1].words):st.words};
+function startRun(st,review,test,fix){rollDay();run=null;markActive();test=test||0;const i=STAGES.indexOf(st),queue=fix?shuffle(dueList()).slice(0,10):[];if(fix&&!queue.length){show('home');return}
+  run={st,review,test,fix:!!fix,queue,ph:0,hearts:3,combo:0,last:'',cur:'',earned:0,coins:0,asked:0,score:0,lock:false,pool:fix?[]:review?weakWords():test&&i>0?st.words.concat(STAGES[i-1].words):st.words};
   $('result').hidden=true;$('qbox').hidden=false;$('arena').hidden=false;show('battle');setPhase()}
 function setPhase(){const ps=phasesOf(run),p=ps[run.ph];run.p=p;run.hp=p.n;sprite(p.name,p.boss);$('mname').textContent=p.name;
-  $('phase').textContent=run.test?'Lv.'+run.test+' 시험':run.review?'약점 단어 훈련':run.st.name+' · '+(run.ph+1)+' / '+ps.length+(p.boss?' · 보스':'');paint();nextQ()}
-function paint(){if(run.test){$('hearts').textContent='정답 '+run.score;$('hpfill').style.width=(10-run.asked)*10+'%'}
+  $('phase').textContent=run.fix?'오답 복습':run.test?'Lv.'+run.test+' 시험':run.review?'약점 단어 훈련':run.st.name+' · '+(run.ph+1)+' / '+ps.length+(p.boss?' · 보스':'');paint();nextQ()}
+function paint(){if(run.test||run.fix){$('hearts').textContent='정답 '+run.score;$('hpfill').style.width=(run.p.n-run.asked)/run.p.n*100+'%'}
   else{$('hearts').textContent='♥'.repeat(run.hearts)+'♡'.repeat(3-run.hearts);$('hpfill').style.width=run.hp/run.p.n*100+'%'}
   $('combo').textContent=run.combo>1?run.combo+' COMBO!':''}
 function pickWord(){const c=run.pool.filter(w=>w[0]!==run.last).map(w=>[w,(S.words[w[0]]||0)+Math.random()*1.6]).sort((a,b)=>a[1]-b[1]);run.last=c[0][0][0];return c[0][0]}
-function nextQ(){run.lock=false;$('fb').textContent='';$('fb').className='fb';$('next').hidden=true;const a=$('ans');a.textContent='';let t=run.p.t;
-  if(t==='test'){const L=run.test,mix=L<=2?['choice']:L<=4?['choice','choice','listen','spell']:L<=6?['choice','listen','spell','sent']:['listen','spell','spell','sent','sent','choice'];
+function nextQ(){run.lock=false;$('fb').textContent='';$('fb').className='fb';$('next').hidden=true;const a=$('ans');a.textContent='';let t=run.p.t,w=null,it=null;
+  if(t==='fix'){const id=run.queue[run.asked];$('phase').textContent='오답 복습 · 문제 '+(run.asked+1)+' / '+run.p.n;if(SMAP[id]){it=SMAP[id];t='sent'}else{w=WMAP[id];t=Math.random()<.5?'choice':'spell'}}
+  else if(t==='test'){const L=run.test,mix=L<=2?['choice']:L<=4?['choice','choice','listen','spell']:L<=6?['choice','listen','spell','sent']:['listen','spell','spell','sent','sent','choice'];
     t=mix[Math.floor(Math.random()*mix.length)];$('phase').textContent='Lv.'+L+' 시험 · 문제 '+(run.asked+1)+' / 10'}
   else if(t==='choice'&&Math.random()<.3)t='listen';
   if(t==='listen'&&!speakable)t='choice';run.qt=t;
-  if(t==='sent'){const s=run.st.sents.filter(x=>x[0]!==run.last);const it=s[Math.floor(Math.random()*s.length)];run.last=it[0];
+  if(t==='sent'){if(!it){const s=run.st.sents.filter(x=>x[0]!==run.last);it=s[Math.floor(Math.random()*s.length)]}run.last=run.cur=it[0];
     $('qlabel').textContent='문장 만들기 · 단어를 순서대로 눌러 영어 문장을 완성해';$('qmain').textContent=it[1];
     builder(it[0].split(' '),' ',it[0],it[0]+it[2],null);setListen(it[0]+it[2],false);return}
-  const w=pickWord();
+  if(!w)w=pickWord();run.cur=w[0];
   if(t==='spell'){$('qlabel').textContent='철자 공격 · 글자를 순서대로 눌러 단어를 만들어';$('qmain').textContent=w[1];builder(w[0].split(''),'',w[0],w[0],w[0]);setListen(w[0],false);return}
   const mode=t==='listen'?'listen':Math.random()<.5?'toKo':'toEn';
   $('qlabel').textContent=mode==='listen'?'듣기 · 소리를 듣고 알맞은 단어를 골라':mode==='toKo'?'이 영어 단어의 뜻은?':'이 뜻을 가진 영어 단어는?';
@@ -398,26 +419,30 @@ function builder(units,join,answer,shown,key){const a=$('ans'),slots=el('div','s
     if(picked.length===units.length){const ok=picked.map(i=>units[i]).join(join)===answer;undo.disabled=true;judge(ok,shown,key)}}
   a.append(slots,tiles,undo)}
 const PRAISE=['Nice! 좋아!','Great job! 잘했어!','Perfect! 완벽해!','Awesome! 멋져!','Good! 바로 그거야!'];
-function judge(ok,shown,key){run.lock=true;const fb=$('fb'),ar=$('arena');ar.classList.remove('hit','miss');void ar.offsetWidth;$('listen').hidden=!speakable;if(run.test)run.asked++;
-  if(ok){run.combo++;if(run.test)run.score++;else run.hp--;S.day.hits++;if(key)S.words[key]=(S.words[key]||0)+1;const xp=10+Math.min(run.combo-1,5)*2,c=run.qt==='sent'?2:1;addCoins(c);gain(xp);
-    fb.className='fb good';fb.textContent=PRAISE[Math.floor(Math.random()*PRAISE.length)]+'  +'+xp+' XP · +'+c+'코인   '+shown;ar.classList.add('hit');beep(880,.09);checkQuests();paint();save();setTimeout(()=>{if(run&&run.lock&&$('result').hidden)advance()},1200)}
-  else{run.combo=0;if(!run.test)run.hearts--;if(key)S.words[key]=Math.max(0,(S.words[key]||0)-1);fb.className='fb bad';fb.textContent='아깝다! 정답은  '+shown;ar.classList.add('miss');beep(160,.2,'sawtooth');paint();save();$('next').hidden=false}}
+function judge(ok,shown,key){run.lock=true;const fb=$('fb'),ar=$('arena'),quiz=run.test||run.fix;ar.classList.remove('hit','miss');void ar.offsetWidth;$('listen').hidden=!speakable;if(quiz)run.asked++;
+  if(ok){run.combo++;if(quiz)run.score++;else run.hp--;S.day.hits++;if(key)S.words[key]=(S.words[key]||0)+1;if(run.fix)delete S.wrong[run.cur];
+    const xp=10+Math.min(run.combo-1,5)*2,got=addCoins(run.fix||run.qt==='sent'?2:1);gain(xp);
+    fb.className='fb good';fb.textContent=PRAISE[Math.floor(Math.random()*PRAISE.length)]+'  +'+xp+' XP · '+(got?'+'+got+'코인':'오늘 코인 한도 끝')+'   '+shown;ar.classList.add('hit');beep(880,.09);checkQuests();paint();save();setTimeout(()=>{if(run&&run.lock&&$('result').hidden)advance()},1200)}
+  else{run.combo=0;if(!quiz)run.hearts--;if(key)S.words[key]=Math.max(0,(S.words[key]||0)-1);if(run.cur)S.wrong[run.cur]=dstr(new Date());
+    fb.className='fb bad';fb.textContent='아깝다! 정답은  '+shown+'  (내일 오답 복습에 다시 나와)';ar.classList.add('miss');beep(160,.2,'sawtooth');paint();save();$('next').hidden=false}}
 $('next').addEventListener('click',()=>{if(run)advance()});
-function advance(){if(run.test){if(run.asked>=10)return finish(run.score>=8);return nextQ()}
+function advance(){if(run.test||run.fix){if(run.asked>=run.p.n)return finish(run.fix?true:run.score>=8);return nextQ()}
   if(run.hearts<=0)return finish(false);if(run.hp<=0){run.ph++;if(run.ph>=phasesOf(run).length)return finish(true);return setPhase()}nextQ()}
-function finish(win){const r=$('result');r.textContent='';$('qbox').hidden=true;$('arena').hidden=true;r.hidden=false;const again=run.st,review=run.review,n=run.test;let title,note,stars='';
-  if(n){title=win?'시험 통과!':'아쉽게 불합격';
-    if(win){S.tests[n]=Math.max(S.tests[n]||0,run.score);gain(20+n*5);
-      if(!S.day.tests.includes(n)){S.day.tests.push(n);addCoins(n*10);note='10문제 중 '+run.score+'개 정답! 시험 보상 '+n*10+'코인을 받았어.'}
-      else note='10문제 중 '+run.score+'개 정답! 오늘 이 시험의 코인은 이미 받았어. 내일 또 받을 수 있어.'}
+function finish(win){const r=$('result');r.textContent='';$('qbox').hidden=true;$('arena').hidden=true;r.hidden=false;const again=run.st,review=run.review,n=run.test,fix=run.fix;let title,note,stars='',left=0;
+  if(fix){left=dueList().length;gain(10+run.score*2);title='오답 복습 끝!';
+    note=run.p.n+'문제 중 '+run.score+'개를 맞혔어. '+(left?'아직 '+left+'개가 남았어. 이어서 하자!':(run.score<run.p.n?'이번에 틀린 문제는 내일 다시 나와. ':'')+'이제 다음 단계가 열렸어!')}
+  else if(n){title=win?'시험 통과!':'아쉽게 불합격';
+    if(win){const first=!S.tests[n];S.tests[n]=Math.max(S.tests[n]||0,run.score);gain(20+n*5);
+      if(first){addCoins(n*10,true);note='10문제 중 '+run.score+'개 정답! 첫 통과 보상 '+n*10+'코인을 받았어.'}
+      else note='10문제 중 '+run.score+'개 정답! 시험 보상 코인은 처음 통과할 때만 받아.'}
     else note='10문제 중 '+run.score+'개 정답. 8개 이상이면 통과야. '+n+'번 던전에서 연습하고 다시 도전하자!'}
-  else if(win){if(!review){S.stars[again.id]=Math.max(S.stars[again.id]||0,run.hearts);S.day.clear++;addCoins(5);stars='★'.repeat(run.hearts)+'☆'.repeat(3-run.hearts)}
-    gain(review?30:50);title=review?'훈련 완료!':'던전 클리어!';note=review?'약점 단어가 한결 단단해졌어.':'클리어 보너스 5코인!'}
-  else{title='쓰러졌다...';note='괜찮아. 틀린 단어는 다음에 더 자주 나와. 얻은 경험치와 코인은 그대로야.'}
+  else if(win){let got=0;if(!review){S.stars[again.id]=Math.max(S.stars[again.id]||0,run.hearts);S.day.clear++;got=addCoins(5);stars='★'.repeat(run.hearts)+'☆'.repeat(3-run.hearts)}
+    gain(review?30:50);title=review?'훈련 완료!':'던전 클리어!';note=review?'약점 단어가 한결 단단해졌어.':got?'클리어 보너스 '+got+'코인!':'멋지게 깼어!'}
+  else{title='쓰러졌다...';note='괜찮아. 틀린 문제는 내일 오답 복습에 나와. 얻은 경험치와 코인은 그대로야.'}
   if(win){checkQuests();beep(659,.1);setTimeout(()=>beep(988,.25),110)}
   save();r.append(el('div','big',title));if(stars)r.append(el('div','stars',stars));r.append(el('p','',note),el('p','mute','이번 판: '+run.earned+' XP · '+run.coins+'코인'));
-  const row=el('div','two');row.style.width='100%';const b1=el('button','btn pri',win?'한 번 더':'다시 도전'),b2=el('button','btn','홈으로');b1.type=b2.type='button';
-  b1.addEventListener('click',()=>startRun(again,review,n));b2.addEventListener('click',()=>{run=null;show('home')});row.append(b1,b2);r.append(row);run.lock=true}
+  const row=el('div','two');row.style.width='100%';const b1=el('button','btn pri',fix?'이어서 복습':win?'한 번 더':'다시 도전'),b2=el('button','btn','홈으로');b1.type=b2.type='button';
+  b1.addEventListener('click',()=>startRun(again,review,n,fix));b2.addEventListener('click',()=>{run=null;show('home')});if(!fix||left)row.append(b1);row.append(b2);r.append(row);run.lock=true}
 
 /* ───── 픽셀 코치 (AI) ───── */
 let sample=null,chat=[],busy=false;
@@ -438,18 +463,18 @@ $('send').addEventListener('submit',e=>{e.preventDefault();sendChat($('msgIn').v
 for(const c of $('chips').children)c.addEventListener('click',()=>sendChat(c.textContent));
 
 /* ───── 설정 · 용돈 ───── */
-const VOICES=[['rounded','포근한 목소리'],['buttery','부드러운 목소리'],['airy','산뜻한 목소리'],['glassy','맑은 목소리']];
-function renderVoices(){const v=$('voices');v.textContent='';
-  $('engine').textContent=tts?'마음에 드는 목소리를 눌러서 들어보고 골라봐. 고른 목소리로 단어와 코치의 말을 읽어줘.':'지금은 기기 기본 음성만 쓸 수 있어서 기계음처럼 들릴 수 있어. Claude 앱에서 이 페이지를 열고 음성 사용을 허용하면 아래 목소리를 고를 수 있어.';
-  for(const [id,name] of VOICES){const b=el('button','btn'+(S.voice===id?' pri':''),name);b.type='button';b.disabled=!tts;b.addEventListener('click',()=>{S.voice=id;save();renderVoices();speak("Hi! Let's level up together!")});v.append(b)}}
-function renderParent(){$('goalIn').value=S.goal;$('prizeIn').value=S.prize;$('pinIn').value='';$('pinIn').placeholder=S.pin?'바꿀 때만 새 번호 입력':'처음 한 번 정해 주세요';
+const VOICES=[['a','밝은 누나 목소리'],['b','든든한 형 목소리']];
+function renderVoices(){const v=$('voices');v.textContent='';const cur=S.cv==='b'?'b':'a';
+  for(const [id,name] of VOICES){const b=el('button','btn'+(cur===id?' pri':''),name);b.type='button';b.addEventListener('click',()=>{S.cv=id;save();renderVoices();speak("Hi! Let's level up together!")});v.append(b)}}
+function renderParent(){$('goalIn').value=S.goal;$('capIn').value=S.cap;$('prizeIn').value=S.prize;$('pinIn').value='';$('pinIn').placeholder=S.pin?'바꿀 때만 새 번호 입력':'처음 한 번 정해 주세요';
   const l=$('payLog');l.textContent='';if(!S.payouts.length)l.append(el('li','mute','아직 기록이 없어요.'));for(const p of S.payouts.slice().reverse())l.append(el('li','',p.d+' · '+p.c+'코인 · '+p.p))}
 function openSettings(){show('settings');renderVoices();$('gate').hidden=!S.pin;$('pform').hidden=!!S.pin;$('pinTry').value='';$('gateMsg').textContent='';$('pMsg').textContent='';renderParent()}
+$('goFix').addEventListener('click',()=>startRun(null,false,0,true));
 $('goSet').addEventListener('click',openSettings);$('setBack').addEventListener('click',()=>show('home'));
 $('pinOpen').addEventListener('click',()=>{if($('pinTry').value===S.pin){$('gate').hidden=true;$('pform').hidden=false}else $('gateMsg').textContent='번호가 맞지 않아요.'});
 $('pform').addEventListener('submit',e=>{e.preventDefault();const pin=$('pinIn').value.trim(),m=$('pMsg');
   if(pin&&!/^[0-9]{4}$/.test(pin)){m.textContent='확인 번호는 숫자 4자리로 정해 주세요.';return}
-  S.goal=Math.min(5000,Math.max(50,parseInt($('goalIn').value,10)||500));S.prize=$('prizeIn').value.trim().slice(0,30)||'용돈';if(pin)S.pin=pin;save();renderParent();
+  S.goal=Math.min(5000,Math.max(50,parseInt($('goalIn').value,10)||500));S.cap=Math.min(300,Math.max(10,parseInt($('capIn').value,10)||50));S.prize=$('prizeIn').value.trim().slice(0,30)||'용돈';if(pin)S.pin=pin;save();renderParent();
   m.textContent=S.pin?'저장했어요.':'저장했어요. 확인 번호를 정해야 용돈 받기 버튼을 쓸 수 있어요.'});
 $('payBtn').addEventListener('click',()=>{if(S.coins<S.goal)return;if(!S.pin){toast('부모님이 설정에서 확인 번호를 먼저 정해야 해');openSettings();return}
   $('payMsg').textContent=(S.name||'플레이어')+' 님이 코인 '+S.coins+'개를 모았어요. 약속한 보상은 "'+S.prize+'"입니다. 보상을 준 다음 확인 번호를 넣고 눌러 주세요. 코인은 0으로 돌아가고 다시 모을 수 있어요.';
@@ -463,7 +488,7 @@ $('payOk').addEventListener('click',()=>{if($('payPin').value!==S.pin){$('payErr
 function start(hot){if(!(window.claude&&window.claude.use)){QUESTS[2]={k:'hits',id:'hits30',goal:30,label:'정답 30번 맞히기',xp:40};$('goCoach').hidden=true}
   try{const raw=localStorage.getItem('wd-save');if(raw)adopt(JSON.parse(raw))}catch(e){}
   if(hot&&hot.S&&(hot.S.total||0)>=S.total)adopt(hot.S);
-  speakable=!!window.speechSynthesis;renderHome();linkCloud();
+  speakable=true;renderHome();linkCloud();
   const use=n=>window.claude&&window.claude.use?window.claude.use(n).catch(()=>null):Promise.resolve(null);
   use('sample').then(s=>{sample=s});use('tts').then(t=>{if(t){tts=t;speakable=true}});
   try{window.claude&&window.claude.hot&&window.claude.hot.snapshot&&window.claude.hot.snapshot(()=>({S}))}catch(e){}}
