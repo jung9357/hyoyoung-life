@@ -300,6 +300,18 @@ textarea{min-height:110px;resize:vertical;line-height:1.5}
       <div style="display:flex;gap:8px"><button class="btn primary" style="flex:1" id="m-save">메모 저장</button><button class="btn" type="button" id="m-cancel" hidden>취소</button></div>
     </form>
     <div id="m-list" class="view"></div>
+    <div class="card pad" id="bk-card" style="display:flex;flex-direction:column;gap:10px">
+      <h2>백업·복원</h2>
+      <p class="capt num" id="bk-info" style="margin:0"></p>
+      <p class="capt" style="margin:0">수입·지출, 보험, 맛집, 자동차, 아이 기록, 메모가 모두 파일 하나에 담깁니다. 휴대폰을 바꾸면 새 휴대폰에서 이 앱을 열고 그 파일로 복원하세요.</p>
+      <div class="two"><button type="button" class="btn primary" id="bk-save">백업 파일 만들기</button><button type="button" class="btn" id="bk-copy">백업 내용 복사</button></div>
+      <div class="two"><button type="button" class="btn" id="bk-load">파일에서 복원</button><button type="button" class="btn" id="bk-paste">붙여넣어 복원</button></div>
+      <input type="file" id="bk-file" accept=".json,.txt,application/json,text/plain" hidden>
+      <textarea id="bk-text" hidden aria-label="백업 내용" placeholder="복사해 둔 백업 내용을 여기에 붙여넣으세요."></textarea>
+      <button type="button" class="btn" id="bk-check" hidden>붙여넣은 내용 확인</button>
+      <p class="capt" id="bk-msg" role="status" style="margin:0;color:var(--ink)" hidden></p>
+      <button type="button" class="btn primary" id="bk-apply" hidden>이 백업으로 복원</button>
+    </div>
   </section>
 </main>
 
@@ -877,6 +889,43 @@ $("m-cancel").onclick=resetMemo;
 $("m-form").addEventListener("submit",function(ev){ev.preventDefault();var t=$("m-text").value.trim();if(!t){toast("메모 내용을 적어 주세요.");return}
   var old=memoEdit&&byId("memos",memoEdit),item={id:memoEdit||uid("m"),text:t.slice(0,4000),ts:old?old.ts:Date.now()};resetMemo();put("memos",item)});
 
+/* ---------- 백업·복원 ---------- */
+var bkPending=null;
+function bkJson(){return JSON.stringify({app:"hyoyoung-life",version:1,exportedAt:new Date().toISOString(),data:S})}
+function bkCount(d){return KINDS.reduce(function(n,k){return n+(Array.isArray(d[k])?d[k].length:0)},0)}
+function bkInfo(){var last="";try{last=localStorage.getItem(LS+"-bk")||""}catch(e){}
+  $("bk-info").textContent="지금 기록 "+bkCount(S)+"건 · "+(dateOk(last)?"마지막 백업 "+dfmt(last):"아직 백업한 적이 없습니다")}
+function bkMark(){try{localStorage.setItem(LS+"-bk",today())}catch(e){}bkInfo()}
+function bkSay(t){var m=$("bk-msg");m.textContent=t;m.hidden=!t}
+$("bk-save").onclick=async function(){var json=bkJson(),name="효영라이프-백업-"+today()+".json",file=null;
+  try{file=new File([json],name,{type:"application/json"})}catch(e){}
+  if(file&&navigator.canShare&&navigator.canShare({files:[file]})){
+    try{await navigator.share({files:[file],title:"효영's 라이프 백업"});bkMark();toast("백업 파일을 내보냈습니다.");return}
+    catch(e){if(e&&e.name==="AbortError")return}}
+  try{var url=URL.createObjectURL(new Blob([json],{type:"application/json"})),a=el("a",{href:url,download:name});document.body.append(a);a.click();a.remove();
+    setTimeout(function(){URL.revokeObjectURL(url)},4000);bkMark();bkSay("백업 파일 "+name+" 을 저장했습니다. 안 보이면 ‘백업 내용 복사’를 써 주세요.")}
+  catch(e){bkSay("파일로 저장하지 못했습니다. ‘백업 내용 복사’를 써 주세요.")}};
+$("bk-copy").onclick=function(){var json=bkJson(),t=$("bk-text");
+  function shown(){t.hidden=false;t.value=json;t.focus();t.select();$("bk-check").hidden=true;bkSay("자동 복사가 막혀 있습니다. 위 글을 길게 눌러 전체 복사해 메모장이나 카카오톡 ‘나에게 보내기’에 붙여 두세요.")}
+  try{navigator.clipboard.writeText(json).then(function(){bkMark();bkSay("백업 내용을 복사했습니다. 메모장이나 카카오톡 ‘나에게 보내기’에 붙여 두세요.")},shown)}catch(e){shown()}};
+$("bk-load").onclick=function(){$("bk-file").value="";$("bk-file").click()};
+$("bk-file").addEventListener("change",function(){var f=$("bk-file").files[0];if(!f)return;var r=new FileReader();
+  r.onload=function(){bkParse(String(r.result||""))};r.onerror=function(){bkSay("파일을 읽지 못했습니다.")};r.readAsText(f)});
+$("bk-paste").onclick=function(){var t=$("bk-text");t.hidden=false;t.value="";$("bk-check").hidden=false;$("bk-apply").hidden=true;bkSay("");t.focus()};
+$("bk-check").onclick=function(){bkParse($("bk-text").value)};
+function bkParse(text){bkPending=null;$("bk-apply").hidden=true;var o=null;
+  try{o=JSON.parse(text.trim())}catch(e){}
+  var d=o&&typeof o==="object"?(o.data&&typeof o.data==="object"?o.data:o):null;
+  if(!d||!KINDS.some(function(k){return Array.isArray(d[k])})){bkSay("이 앱의 백업 파일이 아니거나 내용이 잘렸습니다. 다시 확인해 주세요.");return}
+  var clean={};KINDS.forEach(function(k){clean[k]=(Array.isArray(d[k])?d[k]:[]).filter(function(x){return x&&typeof x==="object"&&x.id!=null}).map(NORM[k])});
+  var n=bkCount(clean);if(!n){bkSay("백업에 기록이 없습니다.");return}
+  bkPending=clean;var when=o&&typeof o.exportedAt==="string"&&dateOk(o.exportedAt.slice(0,10))?dfmt(o.exportedAt.slice(0,10))+"에 만든 백업":"백업";
+  bkSay(when+"에 기록 "+n+"건이 있습니다. 지금 기록에 합치며, 같은 기록은 백업 내용으로 바뀝니다. 지금 있는 다른 기록은 지워지지 않습니다.");$("bk-apply").hidden=false}
+$("bk-apply").onclick=async function(){var d=bkPending;if(!d)return;bkPending=null;$("bk-apply").hidden=true;$("bk-text").hidden=true;$("bk-check").hidden=true;var n=0,fail=0;
+  for(var k of KINDS)for(var item of d[k]){S[k]=S[k].filter(function(x){return x.id!==item.id}).concat([item]);n++;
+    if(db){try{await db.collection(k).doc(item.id).set(body(item))}catch(e){fail++}}}
+  if(!db)saveLocal();render();bkSay(fail?"복원 중 "+fail+"건을 저장하지 못했습니다. 다시 해 주세요.":"기록 "+n+"건을 복원했습니다.")};
+
 /* ---------- 이동 ---------- */
 var VIEWS=["money","food","car","kid","memo"],view="money";
 function route(keep){var v=(location.hash||"").slice(1);if(VIEWS.indexOf(v)<0)v="money";view=v;$("app").dataset.v=v;
@@ -885,7 +934,7 @@ function route(keep){var v=(location.hash||"").slice(1);if(VIEWS.indexOf(v)<0)v=
   fab.hidden=!lab;fab.textContent=lab;if(keep!==true)$("main").scrollTop=0}
 $("fab").onclick=function(){if(view==="food")openFood();else if(view==="car")openCarLog();else if(view==="money")openIns()};
 window.addEventListener("hashchange",function(){if(dirty)saveMonth(true);route()});
-function render(){renderMoney();renderFood();renderCar();renderKid();renderMemos();route(true)}
+function render(){renderMoney();renderFood();renderCar();renderKid();renderMemos();bkInfo();route(true)}
 
 /* ---------- 시작 ---------- */
 var local=loadLocal();KINDS.forEach(function(k){S[k]=(Array.isArray(local[k])?local[k]:[]).map(NORM[k])});
