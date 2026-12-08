@@ -27,6 +27,14 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
+<style>
+#bk-card{word-break:keep-all}
+.bkg{display:flex;flex-direction:column;gap:10px;padding:14px;border:2px solid #111;background:#fff}
+.bkg h3{margin:0;font-size:18px;font-weight:800}
+.bkg ol{margin:0;padding-left:24px;font-size:16px;line-height:1.55}
+.bkg li+li{margin-top:6px}
+.bkg .bkx{background:transparent;border-color:transparent;text-decoration:underline}
+</style>
 </head>
 <body>
 <style>
@@ -300,16 +308,38 @@ textarea{min-height:110px;resize:vertical;line-height:1.5}
       <div style="display:flex;gap:8px"><button class="btn primary" style="flex:1" id="m-save">메모 저장</button><button class="btn" type="button" id="m-cancel" hidden>취소</button></div>
     </form>
     <div id="m-list" class="view"></div>
-    <div class="card pad" id="bk-card" style="display:flex;flex-direction:column;gap:10px">
+    <div class="card pad" id="bk-card" style="display:flex;flex-direction:column;gap:12px">
       <h2>백업·복원</h2>
       <p class="capt num" id="bk-info" style="margin:0"></p>
-      <p class="capt" style="margin:0">수입·지출, 보험, 맛집, 자동차, 아이 기록, 메모가 모두 파일 하나에 담깁니다. 휴대폰을 바꾸면 새 휴대폰에서 이 앱을 열고 그 파일로 복원하세요.</p>
-      <div class="two"><button type="button" class="btn primary" id="bk-save">백업 파일 만들기</button><button type="button" class="btn" id="bk-copy">백업 내용 복사</button></div>
-      <div class="two"><button type="button" class="btn" id="bk-load">파일에서 복원</button><button type="button" class="btn" id="bk-paste">붙여넣어 복원</button></div>
+      <div class="two"><button type="button" class="btn primary" id="bk-go-save" aria-expanded="false" aria-controls="bk-g-save">백업</button><button type="button" class="btn" id="bk-go-load" aria-expanded="false" aria-controls="bk-g-load">복원</button></div>
+      <div id="bk-g-save" class="bkg" hidden>
+        <h3>백업하는 방법</h3>
+        <ol>
+          <li>아래 <b>백업 시작</b>을 누릅니다.</li>
+          <li>창이 뜨면 <b>파일에 저장</b>을 고릅니다. 카카오톡 ‘나에게 보내기’도 됩니다.</li>
+          <li>휴대폰을 바꾸면 새 휴대폰에서 <b>복원</b>을 눌러 그 파일을 고릅니다.</li>
+        </ol>
+        <p class="capt" style="margin:0">모든 기록이 파일 하나에 담깁니다. 월급과 아이 기록도 들어 있으니 남에게 보내지 마세요.</p>
+        <button type="button" class="btn primary" id="bk-save">백업 시작</button>
+        <button type="button" class="btn" id="bk-copy">저장이 안 되면 글자로 복사</button>
+        <button type="button" class="btn bkx" data-bkx>닫기</button>
+      </div>
+      <div id="bk-g-load" class="bkg" hidden>
+        <h3>복원하는 방법</h3>
+        <ol>
+          <li>아래 <b>백업 파일 고르기</b>를 누릅니다.</li>
+          <li>저장해 둔 <b>효영라이프-백업</b> 파일을 고릅니다.</li>
+          <li>기록 건수를 확인하고 <b>이 백업으로 복원</b>을 누릅니다.</li>
+        </ol>
+        <p class="capt" style="margin:0">지금 있는 기록은 지워지지 않고 백업과 합쳐집니다.</p>
+        <button type="button" class="btn primary" id="bk-load">백업 파일 고르기</button>
+        <button type="button" class="btn" id="bk-paste">파일이 없으면 복사한 글자 붙여넣기</button>
+        <button type="button" class="btn bkx" data-bkx>닫기</button>
+      </div>
       <input type="file" id="bk-file" accept=".json,.txt,application/json,text/plain" hidden>
       <textarea id="bk-text" hidden aria-label="백업 내용" placeholder="복사해 둔 백업 내용을 여기에 붙여넣으세요."></textarea>
       <button type="button" class="btn" id="bk-check" hidden>붙여넣은 내용 확인</button>
-      <p class="capt" id="bk-msg" role="status" style="margin:0;color:var(--ink)" hidden></p>
+      <p id="bk-msg" role="status" style="margin:0;font-size:16px;line-height:1.5;color:var(--ink)" hidden></p>
       <button type="button" class="btn primary" id="bk-apply" hidden>이 백업으로 복원</button>
     </div>
   </section>
@@ -897,14 +927,20 @@ function bkInfo(){var last="";try{last=localStorage.getItem(LS+"-bk")||""}catch(
   $("bk-info").textContent="지금 기록 "+bkCount(S)+"건 · "+(dateOk(last)?"마지막 백업 "+dfmt(last):"아직 백업한 적이 없습니다")}
 function bkMark(){try{localStorage.setItem(LS+"-bk",today())}catch(e){}bkInfo()}
 function bkSay(t){var m=$("bk-msg");m.textContent=t;m.hidden=!t}
+function bkOpen(which){["save","load"].forEach(function(k){var on=k===which,g=$("bk-g-"+k);g.hidden=!on;$("bk-go-"+k).setAttribute("aria-expanded",on?"true":"false")});
+  $("bk-text").hidden=true;$("bk-check").hidden=true;$("bk-apply").hidden=true;bkPending=null;bkSay("");
+  if(which){var g=$("bk-g-"+which);try{g.scrollIntoView({block:"nearest",behavior:"smooth"})}catch(e){}}}
+$("bk-go-save").onclick=function(){bkOpen($("bk-g-save").hidden?"save":"")};
+$("bk-go-load").onclick=function(){bkOpen($("bk-g-load").hidden?"load":"")};
+Array.prototype.forEach.call(document.querySelectorAll("[data-bkx]"),function(x){x.onclick=function(){bkOpen("")}});
 $("bk-save").onclick=async function(){var json=bkJson(),name="효영라이프-백업-"+today()+".json",file=null;
   try{file=new File([json],name,{type:"application/json"})}catch(e){}
   if(file&&navigator.canShare&&navigator.canShare({files:[file]})){
     try{await navigator.share({files:[file],title:"효영's 라이프 백업"});bkMark();toast("백업 파일을 내보냈습니다.");return}
     catch(e){if(e&&e.name==="AbortError")return}}
   try{var url=URL.createObjectURL(new Blob([json],{type:"application/json"})),a=el("a",{href:url,download:name});document.body.append(a);a.click();a.remove();
-    setTimeout(function(){URL.revokeObjectURL(url)},4000);bkMark();bkSay("백업 파일 "+name+" 을 저장했습니다. 안 보이면 ‘백업 내용 복사’를 써 주세요.")}
-  catch(e){bkSay("파일로 저장하지 못했습니다. ‘백업 내용 복사’를 써 주세요.")}};
+    setTimeout(function(){URL.revokeObjectURL(url)},4000);bkMark();bkSay("백업 파일 "+name+" 을 저장했습니다. 안 보이면 ‘저장이 안 되면 글자로 복사’를 써 주세요.")}
+  catch(e){bkSay("파일로 저장하지 못했습니다. ‘저장이 안 되면 글자로 복사’를 써 주세요.")}};
 $("bk-copy").onclick=function(){var json=bkJson(),t=$("bk-text");
   function shown(){t.hidden=false;t.value=json;t.focus();t.select();$("bk-check").hidden=true;bkSay("자동 복사가 막혀 있습니다. 위 글을 길게 눌러 전체 복사해 메모장이나 카카오톡 ‘나에게 보내기’에 붙여 두세요.")}
   try{navigator.clipboard.writeText(json).then(function(){bkMark();bkSay("백업 내용을 복사했습니다. 메모장이나 카카오톡 ‘나에게 보내기’에 붙여 두세요.")},shown)}catch(e){shown()}};
@@ -924,7 +960,7 @@ function bkParse(text){bkPending=null;$("bk-apply").hidden=true;var o=null;
 $("bk-apply").onclick=async function(){var d=bkPending;if(!d)return;bkPending=null;$("bk-apply").hidden=true;$("bk-text").hidden=true;$("bk-check").hidden=true;var n=0,fail=0;
   for(var k of KINDS)for(var item of d[k]){S[k]=S[k].filter(function(x){return x.id!==item.id}).concat([item]);n++;
     if(db){try{await db.collection(k).doc(item.id).set(body(item))}catch(e){fail++}}}
-  if(!db)saveLocal();render();bkSay(fail?"복원 중 "+fail+"건을 저장하지 못했습니다. 다시 해 주세요.":"기록 "+n+"건을 복원했습니다.")};
+  if(!db)saveLocal();render();$("bk-g-load").hidden=true;$("bk-go-load").setAttribute("aria-expanded","false");bkSay(fail?"복원 중 "+fail+"건을 저장하지 못했습니다. 다시 해 주세요.":"기록 "+n+"건을 복원했습니다.")};
 
 /* ---------- 이동 ---------- */
 var VIEWS=["money","food","car","kid","memo"],view="money";
